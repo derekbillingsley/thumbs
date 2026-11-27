@@ -944,6 +944,14 @@ impl Viewer {
     }
 
     fn grid(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let pinch = content_pinch(ui, ui.max_rect());
+        if pinch != 1.0 {
+            self.settings.height = (self.settings.height * pinch)
+                .clamp(model::MIN_THUMBNAIL_HEIGHT, model::MAX_THUMBNAIL_HEIGHT);
+            // The grid recalculates its rows below. Keep the current scroll
+            // position instead of jumping back to a previous selection.
+            ctx.request_repaint();
+        }
         let row_height = self.settings.height + LABEL_HEIGHT + 16.0;
         let stride = row_height + ROW_GAP;
         egui::ScrollArea::vertical()
@@ -1139,7 +1147,7 @@ impl Viewer {
                 self.pick();
                 clear_focus(ctx);
             }
-            ui.weak("← / → Browse · Wheel to zoom · Drag to pan");
+            ui.weak("← / → Browse · Pinch or wheel to zoom · Drag to pan");
         });
         // Picked-only can change the selection during the controls above.
         let Some(id) = self.selection.focused else {
@@ -1157,15 +1165,20 @@ impl Viewer {
             (rect.size() - Vec2::splat(24.0)).max(Vec2::splat(1.0)),
         );
         let mut scale = self.zoom.unwrap_or(fitted.x / source.x);
-        if response.hovered() {
-            let scroll = ctx.input(|i| i.smooth_scroll_delta.y);
-            if scroll != 0.0 {
-                let new_scale = (scale * (scroll * 0.002).exp()).clamp(0.01, 16.0);
-                let anchor = response.hover_pos().unwrap_or(rect.center()) - rect.center();
-                self.pan = anchor - (anchor - self.pan) * (new_scale / scale);
-                scale = new_scale;
-                self.zoom = Some(scale);
-            }
+        let pinch = content_pinch(ui, rect);
+        let factor = if pinch != 1.0 {
+            pinch
+        } else if response.hovered() {
+            ctx.input(|i| (i.smooth_scroll_delta.y * 0.002).exp())
+        } else {
+            1.0
+        };
+        if factor != 1.0 {
+            let new_scale = (scale * factor).clamp(0.01, 16.0);
+            let anchor = response.hover_pos().unwrap_or(rect.center()) - rect.center();
+            self.pan = anchor - (anchor - self.pan) * (new_scale / scale);
+            scale = new_scale;
+            self.zoom = Some(scale);
         }
         if response.dragged() {
             self.pan += ctx.input(|i| i.pointer.delta());
@@ -1223,6 +1236,32 @@ impl Viewer {
 fn fit_size([w, h]: [u32; 2], available: Vec2) -> Vec2 {
     let scale = (available.x / w.max(1) as f32).min(available.y / h.max(1) as f32);
     Vec2::new(w as f32 * scale, h as f32 * scale)
+}
+
+// egui-winit delivers trackpad magnification as incremental Zoom events.
+// Consume only these events; two-finger scrolling follows the usual wheel path.
+fn content_pinch(ui: &egui::Ui, rect: Rect) -> f32 {
+    if egui::Popup::is_any_open(ui.ctx())
+        || (ui.input(|i| i.pointer.hover_pos().is_some()) && !ui.rect_contains_pointer(rect))
+    {
+        return 1.0;
+    }
+    ui.input_mut(|input| take_pinch_factor(&mut input.events))
+}
+
+fn take_pinch_factor(events: &mut Vec<egui::Event>) -> f32 {
+    let mut factor = 1.0;
+    events.retain(|event| {
+        if let egui::Event::Zoom(delta) = event {
+            if delta.is_finite() && *delta > 0.0 {
+                factor *= *delta;
+            }
+            false
+        } else {
+            true
+        }
+    });
+    factor
 }
 
 fn clear_focus(ctx: &egui::Context) {
@@ -1378,6 +1417,28 @@ fn take_thumbnail_scroll(raw: &mut egui::RawInput) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pinch_deltas_compose_once_and_leave_scroll_input_intact() {
+        let mut events = vec![
+            egui::Event::Zoom(1.25),
+            egui::Event::Zoom(1.2),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: Vec2::new(0.0, 12.0),
+                modifiers: Default::default(),
+            },
+            egui::Event::Zoom(f32::NAN),
+        ];
+        assert!((take_pinch_factor(&mut events) - 1.5).abs() < 0.0001);
+        assert!(matches!(
+            events.as_slice(),
+            [egui::Event::MouseWheel { .. }]
+        ));
+        assert_eq!(take_pinch_factor(&mut events), 1.0);
+        events.push(egui::Event::Zoom(0.75));
+        assert_eq!(take_pinch_factor(&mut events), 0.75);
+    }
 
     #[test]
     fn ctrl_wheel_resizes_without_zooming_ui_or_consuming_plain_scroll() {
