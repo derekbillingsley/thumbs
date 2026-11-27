@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 #[cfg(windows)]
@@ -6,6 +6,8 @@ mod explorer;
 mod file_actions;
 mod file_transfer;
 mod loader;
+#[cfg(target_os = "macos")]
+mod macos;
 mod model;
 mod persistence;
 

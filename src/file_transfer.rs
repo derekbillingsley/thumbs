@@ -183,11 +183,14 @@ mod native {
 #[cfg(windows)]
 pub use native::{copy_files, drag_files};
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub use crate::macos::{copy_files, drag_files};
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn copy_files(_paths: &[PathBuf]) -> Result<(), String> {
     Err("File clipboard copying currently requires Windows".into())
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn drag_files(_paths: &[PathBuf]) -> Result<bool, String> {
     Err("Native file dragging currently requires Windows".into())
 }

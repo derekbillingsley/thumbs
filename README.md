@@ -1,6 +1,23 @@
 # Screenshot Browser
 
-A native Rust/egui desktop app for visually comparing screenshot folders on Windows. Portrait images get narrow tiles at a common, adjustable image height, rather than being placed inside square icons.
+A native Rust/egui desktop app for visually comparing screenshot folders on Windows and macOS. Portrait tiles follow their image's aspect ratio at a common, adjustable height.
+
+## Build and run on macOS
+
+Install stable Rust and the Xcode Command Line Tools (`xcode-select --install`). From the project directory, run:
+
+```sh
+sh build-macos.sh
+```
+
+The script builds for the Mac's native architecture and prints the location of **Thumbs.app**. Move the bundle into Applications and launch it. For a development build, `cargo run --release -- "$HOME/Pictures/Screenshots"` opens a folder directly. Finder Services require the app bundle. For an Intel build from an Apple Silicon Mac, install the Rust target with `rustup target add x86_64-apple-darwin` and run `MACOS_TARGET=x86_64-apple-darwin sh build-macos.sh`. The bundle uses an ad hoc signature for local use. Public distribution requires a separate signing and notarization process for a Developer ID release.
+
+- **Open in Thumbs** is a Finder service for a selected folder. Look under **Finder → Services** or the folder's contextual Services menu. Enable or disable it in **System Settings → Keyboard → Keyboard Shortcuts → Services**. Dropping a folder onto the running viewer also opens it.
+- Use **Command-click** to toggle a thumbnail, **Shift-click** for a range, and **Command+A** to select all visible images. **Command+wheel** adjusts thumbnail height.
+- **Command+C** or **Copy** puts the selected files on the pasteboard. Use **Command+V** in Finder, or drag the selected group straight to a Finder folder to copy it.
+- **Move to Trash** sends the selection to macOS Trash. Picks are saved under `~/Library/Application Support/ScreenshotBrowser/picks/`.
+
+The macOS workflow tests Rust, checks the native pasteboard and Trash using disposable files, builds the bundle, and archives it as a ZIP. For an interactive check, open a folder from Finder Services, copy and drag two selected screenshots into another folder, cancel a drag with Escape, and verify that selection still works afterward.
 
 ## Build and run on Windows
 

@@ -3,7 +3,7 @@ name = "thumbnail-viewer"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "A large-thumbnail screenshot browser for Windows"
+description = "A large-thumbnail screenshot browser for Windows and macOS"
 license = "MIT"
 
 [dependencies]

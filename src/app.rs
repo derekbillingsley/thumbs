@@ -14,6 +14,21 @@ use std::{
 };
 
 const CACHE_BYTES: usize = 256 * 1024 * 1024;
+const TRASH: &str = if cfg!(target_os = "macos") {
+    "Trash"
+} else {
+    "the Recycle Bin"
+};
+const FILE_MANAGER: &str = if cfg!(target_os = "macos") {
+    "Finder"
+} else {
+    "Explorer"
+};
+const SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "Cmd"
+} else {
+    "Ctrl"
+};
 const ROW_GAP: f32 = 12.0;
 const LABEL_HEIGHT: f32 = 52.0;
 
@@ -131,6 +146,8 @@ impl Viewer {
         let initial = directory.or_else(|| settings.directory.clone());
         let (scan_tx, scan_rx) = mpsc::channel();
         let (folder_tx, folder_rx) = mpsc::channel();
+        #[cfg(target_os = "macos")]
+        crate::macos::install(folder_tx.clone(), cc.egui_ctx.clone());
         let (delete_tx, delete_rx) = mpsc::channel();
         let mut viewer = Self {
             settings,
@@ -387,7 +404,7 @@ impl Viewer {
         let paths = self.selected_paths();
         self.message = Some(match file_transfer::copy_files(&paths) {
             Ok(()) => format!(
-                "Copied {} file(s). Paste into a folder in Explorer with Ctrl+V.",
+                "Copied {} file(s). Paste into a folder in {FILE_MANAGER} with {SHORTCUT}+V.",
                 paths.len()
             ),
             Err(error) => error,
@@ -408,10 +425,7 @@ impl Viewer {
         self.session_picks
             .insert(directory.clone(), self.picks.clone());
         self.deleting = true;
-        self.message = Some(format!(
-            "Moving {} file(s) to the Recycle Bin…",
-            paths.len()
-        ));
+        self.message = Some(format!("Moving {} file(s) to {TRASH}…", paths.len()));
         let tx = self.delete_tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -482,7 +496,7 @@ impl Viewer {
             }
         }
         self.message = Some(if errors.is_empty() {
-            format!("Moved {succeeded} file(s) to the Recycle Bin.")
+            format!("Moved {succeeded} file(s) to {TRASH}.")
         } else {
             format!(
                 "Recycled {succeeded}; {} failed: {}",
@@ -506,7 +520,9 @@ impl Viewer {
                     !self.deleting && !self.selection.ids.is_empty(),
                     egui::Button::new("Copy"),
                 )
-                .on_hover_text("Copy files, then paste into a folder in Explorer (Ctrl+C)")
+                .on_hover_text(format!(
+                    "Copy files for pasting in {FILE_MANAGER} ({SHORTCUT}+C)"
+                ))
                 .clicked()
             {
                 self.copy_selected();
@@ -516,9 +532,13 @@ impl Viewer {
             if ui
                 .add_enabled(
                     !self.deleting && !self.selection.ids.is_empty(),
-                    egui::Button::new("Delete"),
+                    egui::Button::new(if cfg!(target_os = "macos") {
+                        "Move to Trash"
+                    } else {
+                        "Delete"
+                    }),
                 )
-                .on_hover_text("Move selected images to the Recycle Bin")
+                .on_hover_text(format!("Move selected images to {TRASH}"))
                 .clicked()
             {
                 self.delete_selected(ctx);
@@ -553,7 +573,9 @@ impl Viewer {
                             .text("Size")
                             .step_by(1.0),
                         )
-                        .on_hover_text("Thumbnail height · Ctrl + mouse wheel in the grid")
+                        .on_hover_text(format!(
+                            "Thumbnail height · {SHORTCUT} + mouse wheel in the grid"
+                        ))
                         .changed()
                     {
                         self.layout_dirty = true;
@@ -665,7 +687,7 @@ impl Viewer {
                     let tx = self.folder_tx.clone();
                     let ctx = ctx.clone();
                     let initial = self.settings.directory.clone();
-                    std::thread::spawn(move || {
+                    let pick_folder = move || {
                         let mut dialog =
                             rfd::FileDialog::new().set_title("Open screenshots folder");
                         if let Some(path) = initial {
@@ -673,7 +695,11 @@ impl Viewer {
                         }
                         let _ = tx.send(dialog.pick_folder());
                         ctx.request_repaint();
-                    });
+                    };
+                    #[cfg(target_os = "macos")]
+                    pick_folder();
+                    #[cfg(not(target_os = "macos"))]
+                    std::thread::spawn(pick_folder);
                 }
                 if ui
                     .add_enabled(
@@ -690,6 +716,23 @@ impl Viewer {
                     self.explorer_registration = crate::explorer::status();
                     self.explorer_error = None;
                 }
+                #[cfg(target_os = "macos")]
+                ui.menu_button("Settings", |ui| {
+                    ui.label("Finder → Services → Open in Thumbs");
+                    if ui
+                        .button("Open Keyboard settings…")
+                        .on_hover_text("Manage Finder services under Keyboard Shortcuts → Services")
+                        .clicked()
+                    {
+                        if let Err(error) = std::process::Command::new("/usr/bin/open")
+                            .arg("x-apple.systempreferences:com.apple.preference.keyboard")
+                            .spawn()
+                        {
+                            self.message = Some(format!("Could not open System Settings: {error}"));
+                        }
+                        ui.close();
+                    }
+                });
                 let path = self
                     .settings
                     .directory
@@ -764,14 +807,14 @@ impl Viewer {
         if ctx.wants_keyboard_input() || egui::Popup::is_any_open(ctx) {
             return;
         }
-        if !self.preview && ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::A)) {
+        if !self.preview && ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::A)) {
             self.selection.ids.extend(self.visible.iter().copied());
         }
         if !self.deleting
             && !self.selection.ids.is_empty()
             && ctx.input(|i| {
                 i.events.iter().any(|e| matches!(e, egui::Event::Copy))
-                    || (i.modifiers.ctrl && i.key_pressed(egui::Key::C))
+                    || (i.modifiers.command && i.key_pressed(egui::Key::C))
             })
         {
             self.copy_selected();
@@ -826,7 +869,7 @@ impl Viewer {
                     self.scroll_to_selection = true;
                 } else if modifiers.shift {
                     self.selection
-                        .click(id, &self.visible, modifiers.ctrl, true);
+                        .click(id, &self.visible, modifiers.command, true);
                     self.scroll_to_selection = true;
                 } else {
                     self.choose(id);
@@ -946,14 +989,14 @@ impl Viewer {
                             self.selection.click(
                                 tile.id,
                                 &self.visible,
-                                modifiers.ctrl,
+                                modifiers.command,
                                 modifiers.shift,
                             );
                             self.scroll_to_selection = false;
                             clear_focus(ctx);
                         }
                         if response.double_clicked()
-                            && ctx.input(|i| !i.modifiers.ctrl && !i.modifiers.shift)
+                            && ctx.input(|i| !i.modifiers.command && !i.modifiers.shift)
                         {
                             self.preview = true;
                             self.reset_preview();
@@ -1192,6 +1235,10 @@ fn clear_focus(ctx: &egui::Context) {
 
 impl eframe::App for Viewer {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_os = "macos")]
+        {
+            self.release_drag |= crate::macos::take_drag_end();
+        }
         if std::mem::take(&mut self.release_drag) {
             // OLE can consume the release while its native drag loop is running.
             let pos = ctx.input(|i| i.pointer.latest_pos());
@@ -1271,7 +1318,7 @@ impl eframe::App for Viewer {
             if let Err(error) = file_transfer::drag_files(&paths) {
                 self.message = Some(error);
             }
-            self.release_drag = true;
+            self.release_drag = !cfg!(target_os = "macos");
             ctx.stop_dragging();
             ctx.request_repaint();
         }
@@ -1312,7 +1359,7 @@ fn take_thumbnail_scroll(raw: &mut egui::RawInput) -> f32 {
             delta,
             modifiers,
         } = event
-            && modifiers.ctrl
+            && (modifiers.ctrl || modifiers.command)
         {
             points += delta.y
                 * match unit {

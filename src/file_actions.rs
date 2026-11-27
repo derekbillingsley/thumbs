@@ -103,7 +103,10 @@ pub fn recycle_file(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub use crate::macos::recycle_file;
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn recycle_file(_path: &Path) -> Result<(), String> {
     Err("Recycle Bin deletion is currently supported on Windows only".into())
 }
