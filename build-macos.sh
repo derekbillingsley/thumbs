@@ -16,6 +16,10 @@ bundle="target/$target/release/Thumbs.app"
 mkdir -p "$bundle/Contents/MacOS"
 install -m 755 "target/$target/release/thumbnail-viewer" "$bundle/Contents/MacOS/Thumbs"
 install -m 644 macos/Info.plist "$bundle/Contents/Info.plist"
+package=$(cargo pkgid --locked)
+version=${package##*[@#]}
+plutil -replace CFBundleShortVersionString -string "$version" "$bundle/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$version" "$bundle/Contents/Info.plist"
 plutil -lint "$bundle/Contents/Info.plist"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"

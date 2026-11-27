@@ -13,11 +13,22 @@ jobs:
         run: |
           xcrun clang -fobjc-arc -fblocks -framework AppKit -framework Foundation macos/Thumbs.m macos/test-native.m -o "$RUNNER_TEMP/test-thumbs"
           "$RUNNER_TEMP/test-thumbs"
-      - name: Build application bundle
-        run: sh build-macos.sh
+      - name: Build application bundle and disk image
+        run: sh package-macos.sh
+      - name: Check installation contents
+        run: |
+          mount="$RUNNER_TEMP/thumbs-volume"
+          mkdir "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" target/packages/*.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --strict "$mount/Thumbs.app"
+          test -x "$mount/Thumbs.app/Contents/MacOS/Thumbs"
+          test "$(readlink "$mount/Applications")" = /Applications
       - name: Archive bundle with permissions and signature
         run: ditto -c -k --keepParent target/*-apple-darwin/release/Thumbs.app Thumbs-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Thumbs-macOS
-          path: Thumbs-macOS.zip
+          path: |
+            Thumbs-macOS.zip
+            target/packages/*.dmg

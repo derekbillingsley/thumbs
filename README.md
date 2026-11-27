@@ -2,6 +2,27 @@
 
 A native Rust/egui desktop app for visually comparing screenshot folders on Windows and macOS. Portrait tiles follow their image's aspect ratio at a common, adjustable height.
 
+## Build installers
+
+Run each script on its matching platform with the Rust build prerequisites listed below. Both write versioned packages to `target/packages/`.
+
+**Windows** — Install the .NET SDK and WiX 5 on the build machine, then run the packaging script from PowerShell.
+
+```powershell
+dotnet tool install --global wix --version 5.0.2  # Once
+powershell -NoProfile -ExecutionPolicy Bypass -File .\package-windows.ps1
+```
+
+Double-click the resulting MSI to install **Thumbs** in Program Files and add a Start menu shortcut for all users. Installation requires administrator approval. Uninstall through **Settings → Apps → Installed apps**. The MSI is unsigned. The existing `build.bat` remains the shortcut for copying the executable to `C:\tools`.
+
+**macOS** — Run the following from the project directory.
+
+```sh
+sh ./package-macos.sh
+```
+
+Open the resulting DMG, drag **Thumbs.app** onto the **Applications** shortcut, then eject the disk image. The script targets the build Mac's architecture and accepts the same `MACOS_TARGET` override as the bundle build. The app uses the existing ad hoc signature for local use. Gatekeeper may block downloaded copies until you approve them. Public distribution requires Developer ID signing and notarization.
+
 ## Build and run on macOS
 
 Install stable Rust and the Xcode Command Line Tools (`xcode-select --install`). From the project directory, run:

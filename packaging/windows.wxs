@@ -1,0 +1,23 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Thumbs" Manufacturer="Thumbs" Version="$(var.AppVersion)"
+           UpgradeCode="28493FB3-7CE8-4F89-93B8-FEB32791CEBB" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Thumbs is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Thumbs">
+        <Component Id="Application">
+          <File Id="ThumbsExe" Source="$(var.AppExe)" Name="thumbs.exe" KeyPath="yes">
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder"
+                      Name="Thumbs" Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Thumbs">
+      <ComponentRef Id="Application" />
+    </Feature>
+  </Package>
+</Wix>
