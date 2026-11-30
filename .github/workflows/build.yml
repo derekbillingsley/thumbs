@@ -13,7 +13,7 @@ jobs:
     env:
       MACOS_TARGET: aarch64-apple-darwin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Apple silicon target
         run: rustup target add "$MACOS_TARGET"
       - name: Test on macOS
@@ -36,7 +36,7 @@ jobs:
           test "$(readlink "$mount/Applications")" = /Applications
       - name: Archive bundle with permissions and signature
         run: ditto -c -k --keepParent "target/$MACOS_TARGET/release/Thumbs.app" Thumbs-macOS.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Thumbs-macOS
           path: |
@@ -47,7 +47,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test on Windows
         run: cargo test --locked
       - name: Install WiX
@@ -64,7 +64,7 @@ jobs:
           if ($install.ExitCode -ne 0) { throw "MSI extraction failed with exit code $($install.ExitCode)." }
           $exe = Get-ChildItem -Recurse -File -Path $extract -Filter thumbs.exe
           if (-not $exe) { throw 'thumbs.exe is missing from the MSI.' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Thumbs-Windows
           path: target/packages/*.msi
@@ -77,7 +77,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
       - name: Publish GitHub release
