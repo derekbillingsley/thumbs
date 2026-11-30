@@ -1,6 +1,8 @@
 # Screenshot Browser
 
-A native Rust/egui desktop app for visually comparing screenshot folders on Windows and macOS. Portrait tiles follow their image's aspect ratio at a common, adjustable height.
+A native, vibe-coded Rust/egui desktop app for visually comparing screenshot folders on Windows and macOS. Portrait tiles follow their image's aspect ratio at a common, adjustable height.
+
+I used this app as a simple way of navigating a lot of ios/android screenshots for an appstore submission and found the windows explorer thumbnail view unhelpful.
 
 ## Build installers
 
